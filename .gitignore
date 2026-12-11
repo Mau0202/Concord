@@ -1,0 +1,10 @@
+# Dependências instaladas localmente
+node_modules/
+
+# Cache e logs locais do npm/Electron
+.npm-cache/
+.electron-cache/
+*.log
+
+# Arquivos gerados ao criar o instalador Windows
+release/
