@@ -1,0 +1,6 @@
+# Arquivos locais que não devem ser enviados ao GitHub
+node_modules/
+.npm-cache/
+.electron-cache/
+release/
+*.log
