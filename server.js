@@ -59,6 +59,10 @@ wss.on('connection', (socket) => {
       const peer = rooms.get(socket.room)?.get(data.to);
       if (peer) safeSend(peer, { type: 'signal', from: socket.id, payload: data.payload });
     }
+    if (data.type === 'nudge' && socket.room && data.to) {
+      const peer = rooms.get(socket.room)?.get(data.to);
+      if (peer) safeSend(peer, { type: 'nudge', fromName: socket.name });
+    }
     if (data.type === 'chat' && socket.room) {
       const text = String(data.text || '').trim().slice(0, 1000);
       if (text) broadcast(rooms.get(socket.room), { type: 'chat', from: socket.id, name: socket.name, avatar: socket.avatar, color: socket.color, text, at: Date.now() });

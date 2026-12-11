@@ -2,20 +2,12 @@ const $ = (id) => document.getElementById(id);
 const lobby = $('lobby'), roomView = $('roomView'), nameInput = $('name'), roomInput = $('room');
 const profiles = new Map(), peers = new Map(), pendingCandidates = new Map();
 const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
-const themes = {
-  gold: ['#f6cf22', '#ffe994', '#665c22'],
-  pink: ['#f472b6', '#fbcfe8', '#9d174d'],
-  blue: ['#60a5fa', '#bfdbfe', '#1d4ed8'],
-  green: ['#4ade80', '#bbf7d0', '#15803d'],
-  red: ['#fb7185', '#fecdd3', '#be123c'],
-  black: ['#d1d5db', '#f3f4f6', '#52525b']
-};
 let socket, roomId, myId, myProfile, screenStream, micStream, reconnectTimer;
 let intentionallyLeaving = false, listenerMuted = false, reconnectAttempt = 0;
 
 const initialRoom = new URLSearchParams(location.search).get('room');
 if (initialRoom) roomInput.value = initialRoom;
-applyTheme(localStorage.getItem('concord-theme') || 'gold');
+applyHue(Number(localStorage.getItem('concord-hue') || 48));
 
 function cleanRoom(value) { return value.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 32); }
 function randomRoom() {
@@ -25,13 +17,14 @@ function randomRoom() {
 }
 function send(data) { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(data)); }
 function setStatus(text) { $('status').textContent = text; }
-function applyTheme(name) {
-  const [accent, soft, edge] = themes[name] || themes.gold;
-  document.documentElement.style.setProperty('--gold', accent);
-  document.documentElement.style.setProperty('--gold-soft', soft);
-  document.documentElement.style.setProperty('--edge', edge);
-  if ($('theme')) $('theme').value = name;
-  localStorage.setItem('concord-theme', name);
+function applyHue(hue) {
+  const safeHue = Math.max(0, Math.min(360, Number(hue) || 0));
+  document.documentElement.style.setProperty('--gold', `hsl(${safeHue} 90% 60%)`);
+  document.documentElement.style.setProperty('--gold-soft', `hsl(${safeHue} 100% 84%)`);
+  document.documentElement.style.setProperty('--edge', `hsl(${safeHue} 52% 32%)`);
+  if ($('themeHue')) $('themeHue').value = safeHue;
+  if ($('themeHueValue')) $('themeHueValue').textContent = `${safeHue}°`;
+  localStorage.setItem('concord-hue', safeHue);
 }
 
 function enter(create) {
@@ -85,6 +78,7 @@ function connect(name) {
     if (message.type === 'peer-left') removePeer(message.peerId);
     if (message.type === 'signal') await handleSignal(message.from, message.payload);
     if (message.type === 'chat') addMessage(message.from === myId ? 'Você' : message.name, message.text, message.at, message);
+    if (message.type === 'nudge') showToast(`${message.fromName} avisou: sua tela parece preta. Verifique a transmissão.`);
   };
 }
 
@@ -211,12 +205,25 @@ function renderPeople() {
   $('people').textContent = `${people.length} ${people.length === 1 ? 'pessoa' : 'pessoas'} online`;
   $('members').replaceChildren();
   people.forEach((person, index) => {
-    const element = document.createElement('span');
+    const element = document.createElement(index === 0 ? 'span' : 'button');
     element.className = 'member';
     element.style.setProperty('--member-color', person.color || 'var(--gold)');
     element.textContent = `${person.avatar || '●'} ${person.name}${index === 0 ? ' (você)' : ''}`;
+    if (index !== 0) {
+      element.type = 'button';
+      element.title = 'Avisar que a tela parece preta';
+      element.onclick = () => send({ type: 'nudge', to: person.peerId });
+    }
     $('members').append(element);
   });
+}
+
+let toastTimer;
+function showToast(text) {
+  clearTimeout(toastTimer);
+  $('toast').textContent = text;
+  $('toast').hidden = false;
+  toastTimer = setTimeout(() => { $('toast').hidden = true; }, 6000);
 }
 
 async function share() {
@@ -290,7 +297,7 @@ $('share').onclick = share;
 $('stop').onclick = stopShare;
 $('mic').onclick = toggleMic;
 $('listen').onclick = toggleListening;
-$('theme').onchange = event => applyTheme(event.target.value);
+$('themeHue').oninput = event => applyHue(event.target.value);
 $('copyLink').onclick = async () => {
   await navigator.clipboard.writeText(location.href);
   $('copyLink').textContent = 'Convite copiado!';
